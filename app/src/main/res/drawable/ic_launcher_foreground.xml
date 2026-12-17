@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Upper-right high-speed send bolt/arrow (safe zone: x 24..84, y 24..84) -->
+    <path android:pathData="M56,26 L79,48 L67,48 L67,62 L53,62 L53,48 L41,48 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="41"
+                android:startY="26"
+                android:endX="79"
+                android:endY="62"
+                android:type="linear">
+                <item android:color="#38BDF8" android:offset="0.0" />
+                <item android:color="#0EA5E9" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Lower-left receive bolt/arrow (bidirectional P2P transfer emblem) -->
+    <path android:pathData="M52,82 L29,60 L41,60 L41,46 L55,46 L55,60 L67,60 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="29"
+                android:startY="46"
+                android:endX="67"
+                android:endY="82"
+                android:type="linear">
+                <item android:color="#A78BFA" android:offset="0.0" />
+                <item android:color="#6366F1" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Center speed pulse dot -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M54,50 A4,4 0 1,0 54,58 A4,4 0 1,0 54,50 Z" />
+</vector>

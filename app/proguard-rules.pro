@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-dontwarn io.ktor.**
+-dontwarn org.slf4j.**
+-keep class com.xtremeagapps.hyperdrop.model.** { *; }

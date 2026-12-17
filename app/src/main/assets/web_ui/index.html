@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HyperDrop by Xtreme AG Apps — Universal Turbo Transfer</title>
+  <style>
+    :root {
+      --bg: #0b1120; --card: #131c31; --border: #24324f;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
+      --accent-dark: #0284c7; --ok: #22c55e; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    h1 { font-size: 22px; margin: 0; color: var(--accent); }
+    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--ok); border: 1px solid var(--border); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .dropzone {
+      border: 2px dashed var(--accent); border-radius: 12px; padding: 28px 16px;
+      text-align: center; cursor: pointer; transition: background 0.15s;
+    }
+    .dropzone.drag { background: rgba(56, 189, 248, 0.12); }
+    .btn {
+      background: var(--accent); color: #06121f; border: none; border-radius: 8px;
+      padding: 9px 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; font-size: 14px;
+    }
+    .btn:hover { background: #7dd3fc; }
+    .btn-ghost { background: #1e293b; color: var(--text); }
+    .file-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .file-row:last-child { border-bottom: none; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .prog-bar { height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .prog-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.1s; }
+    #status { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>⚡ HyperDrop Web</h1>
+        <div id="deviceMeta" class="meta">Connecting to Android host...</div>
+      </div>
+      <span id="bandBadge" class="badge">Zero-Install Mode</span>
+    </header>
+
+    <div class="card">
+      <h2>📤 Send Files to Android (4x Parallel + Auto-Resume)</h2>
+      <div id="dropzone" class="dropzone">
+        <p style="margin:0 0 10px">Drag & drop files here or click to choose</p>
+        <input id="fileInput" type="file" multiple hidden />
+        <button class="btn" onclick="document.getElementById('fileInput').click()">Select Files</button>
+      </div>
+      <div id="uploadList"></div>
+      <div id="status">Works on Windows, macOS, iOS Safari & Chrome — no app needed.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0">📥 Files Shared From Android</h2>
+        <button class="btn btn-ghost" onclick="loadFiles()">Refresh</button>
+      </div>
+      <div id="fileList" class="meta">Loading...</div>
+    </div>
+    <footer style="text-align:center;font-size:12px;color:var(--muted);margin-top:20px;padding-bottom:12px;">Developed by <strong>Xtreme AG Apps</strong> • Support: <a href="mailto:ajeetram3@gmail.com" style="color:var(--accent);text-decoration:none;">ajeetram3@gmail.com</a></footer>
+  </div>
+
+<script>
+const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB parallel chunks
+const CONCURRENCY = 4;
+
+function fmtBytes(b) {
+  if (b < 1024) return b + " B";
+  if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
+  return (b / 1073741824).toFixed(2) + " GB";
+}
+
+async function loadInfo() {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    document.getElementById("deviceMeta").textContent = `${info.name} (${info.platform}) • ${info.ip}:${info.port}`;
+    document.getElementById("bandBadge").textContent = info.is5Ghz ? "5 GHz Ready" : "LAN Connected";
+  } catch (e) {}
+}
+
+async function loadFiles() {
+  const listEl = document.getElementById("fileList");
+  try {
+    const files = await (await fetch("/api/files")).json();
+    if (!files.length) {
+      listEl.innerHTML = '<div class="meta">Android app mein "Send" tab se files select karein — yahan turant dikhengi.</div>';
+      return;
+    }
+    listEl.innerHTML = files.map(f => `
+      <div class="file-row">
+        <div>
+          <div style="font-weight:600">${escapeHtml(f.name)}</div>
+          <div class="meta">${fmtBytes(f.sizeBytes)}</div>
+        </div>
+        <a class="btn" href="/api/download/${encodeURIComponent(f.id)}" download>Download</a>
+      </div>
+    `).join("");
+  } catch (e) {
+    listEl.textContent = "Could not load files: " + e.message;
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+
+async function uploadFileTurbo(file) {
+  const container = document.getElementById("uploadList");
+  const row = document.createElement("div");
+  row.style.marginTop = "12px";
+  row.innerHTML = `
+    <div style="display:flex;justify-content:space-between;font-size:13px">
+      <strong>${escapeHtml(file.name)}</strong>
+      <span class="spd">Starting...</span>
+    </div>
+    <div class="prog-bar"><div class="prog-fill"></div></div>
+  `;
+  container.appendChild(row);
+  const spdEl = row.querySelector(".spd");
+  const fillEl = row.querySelector(".prog-fill");
+
+  const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+  const sessionId = "web_" + Math.abs(hashCode(file.name + "_" + file.size + "_" + file.lastModified));
+
+  const initRes = await (await fetch("/api/upload/init", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId,
+      fileName: file.name,
+      fileSize: file.size,
+      chunkSize: CHUNK_SIZE,
+      totalChunks,
+      lastModifiedMs: file.lastModified
+    })
+  })).json();
+
+  const doneSet = new Set(initRes.completedChunks || []);
+  const pending = [];
+  for (let i = 0; i < totalChunks; i++) if (!doneSet.has(i)) pending.push(i);
+
+  let uploadedBytes = doneSet.size * CHUNK_SIZE;
+  const startTime = performance.now();
+
+  async function worker() {
+    while (pending.length) {
+      const idx = pending.shift();
+      const start = idx * CHUNK_SIZE;
+      const end = Math.min(file.size, start + CHUNK_SIZE);
+      const blob = file.slice(start, end);
+
+      await fetch(`/api/upload/${sessionId}/chunk/${idx}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: blob
+      });
+
+      uploadedBytes = Math.min(file.size, uploadedBytes + (end - start));
+      const pct = file.size ? (uploadedBytes / file.size) * 100 : 100;
+      const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
+      const speed = uploadedBytes / elapsedSec;
+      fillEl.style.width = pct.toFixed(1) + "%";
+      spdEl.textContent = `${pct.toFixed(0)}% • ${fmtBytes(speed)}/s`;
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, pending.length || 1) }, worker));
+  const done = await (await fetch(`/api/upload/${sessionId}/complete`, { method: "POST" })).json();
+  fillEl.style.width = "100%";
+  fillEl.style.background = "#22c55e";
+  spdEl.textContent = done.verifiedSha256 ? "✅ Saved & Verified" : "⚠️ Saved";
+}
+
+function hashCode(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h |= 0; }
+  return h;
+}
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("fileInput");
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", async e => {
+  e.preventDefault(); dz.classList.remove("drag");
+  for (const f of e.dataTransfer.files) await uploadFileTurbo(f);
+});
+fi.addEventListener("change", async e => {
+  for (const f of e.target.files) await uploadFileTurbo(f);
+  fi.value = "";
+});
+
+loadInfo();
+loadFiles();
+setInterval(loadFiles, 4000);
+</script>
+</body>
+</html>

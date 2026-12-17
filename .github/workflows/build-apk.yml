@@ -1,0 +1,66 @@
+name: Build HyperDrop Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Select build variant (debug APK installs directly on phone)'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release-unsigned
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        if: ${{ inputs.build_type != 'release-unsigned' }}
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Build Unsigned Release APK
+        if: ${{ inputs.build_type == 'release-unsigned' }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Debug APK Artifact
+        if: ${{ inputs.build_type != 'release-unsigned' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperDrop-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Release APK Artifact
+        if: ${{ inputs.build_type == 'release-unsigned' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperDrop-Release-Unsigned-APK
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 30
+          if-no-files-found: error
